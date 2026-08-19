@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QBank Test</title>
+<style>
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:Inter,Arial,sans-serif;
+    background:#0b1020;
+    color:#eef2ff;
+    min-height:100vh;
+  }
+  .app{max-width:1050px;margin:auto;padding:24px}
+  .topbar{
+    display:flex;justify-content:space-between;align-items:center;
+    gap:15px;margin-bottom:20px
+  }
+  .brand{font-size:24px;font-weight:800}
+  .user{font-size:13px;color:#aeb8d4}
+  .card{
+    background:#121a2e;border:1px solid #263252;border-radius:18px;
+    box-shadow:0 12px 40px rgba(0,0,0,.25);padding:28px
+  }
+  .progress-wrap{height:7px;background:#252e48;border-radius:20px;overflow:hidden;margin:12px 0 24px}
+  .progress{height:100%;background:#4f9dff;width:0%;transition:.35s}
+  .meta{display:flex;justify-content:space-between;color:#9da9c7;font-size:14px}
+  h1{font-size:22px;line-height:1.5;margin:18px 0}
+  .question-image{
+    width:100%;max-height:330px;object-fit:contain;background:#0d1426;
+    border-radius:12px;margin:12px 0 22px;border:1px solid #273352
+  }
+  .choices{display:grid;gap:12px}
+  .choice{
+    width:100%;text-align:left;padding:16px 18px;border-radius:12px;
+    border:1px solid #34415f;background:#17213a;color:#eef2ff;
+    cursor:pointer;font-size:16px;transition:.2s
+  }
+  .choice:hover:not(:disabled){transform:translateY(-1px);border-color:#6388c9;background:#1b2946}
+  .choice:disabled{cursor:default}
+  .choice.correct{background:rgba(36,190,115,.16);border-color:#27c27c;color:#8ff0bd}
+  .choice.wrong{background:rgba(238,70,70,.10);border-color:#e55353;color:#e98c8c;opacity:.55}
+  .choice.reveal-correct{background:rgba(36,190,115,.12);border-color:#27c27c;color:#8ff0bd}
+  .letter{font-weight:800;margin-right:10px}
+  .explanation{
+    margin-top:22px;padding:18px;border-radius:12px;background:#0d1426;
+    border-left:4px solid #4f9dff;display:none
+  }
+  .explanation.show{display:block;animation:fadeIn .35s ease}
+  .result{font-weight:800;font-size:18px;margin-bottom:10px}
+  .correct-text{color:#49dc96}.wrong-text{color:#ff8585}
+  .details{color:#9da9c7;font-size:13px;margin-top:12px}
+  .nav{display:flex;justify-content:space-between;gap:12px;margin-top:24px}
+  button.navbtn,.logout{
+    border:0;border-radius:10px;padding:12px 18px;background:#263657;color:white;
+    cursor:pointer;font-weight:700
+  }
+  button.navbtn.primary{background:#4f9dff}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .login{
+    max-width:430px;margin:70px auto;background:#121a2e;border:1px solid #263252;
+    border-radius:18px;padding:30px
+  }
+  input{
+    width:100%;padding:14px;margin:8px 0 14px;border-radius:10px;
+    border:1px solid #34415f;background:#0d1426;color:white;font-size:16px
+  }
+  .login button{width:100%;padding:14px;border:0;border-radius:10px;background:#4f9dff;color:#fff;font-weight:800;cursor:pointer}
+  .hint{font-size:13px;color:#8f9bb8;line-height:1.5;margin-top:15px}
+  .stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+  .stat{background:#0d1426;padding:10px 14px;border-radius:10px;font-size:13px;color:#aeb8d4}
+  .stat b{color:white}
+  .flash{position:fixed;inset:0;pointer-events:none;display:none;align-items:center;justify-content:center;font-size:70px}
+  .flash.show{display:flex;animation:pop .7s ease}
+  @keyframes pop{0%{opacity:0;transform:scale(.4)}45%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:scale(1)}}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  .shake{animation:shake .35s ease}
+  @media(max-width:650px){
+    .app{padding:14px}.card{padding:18px}.topbar{align-items:flex-start}
+    h1{font-size:19px}.choice{font-size:15px}.navbtn{flex:1}
+  }
+</style>
+</head>
+<body>
+<div id="loginView" class="login">
+  <h2>QBank Test</h2>
+  <p style="color:#aeb8d4">Prototype login — progress is stored locally in this browser.</p>
+  <input id="username" placeholder="Enter your name" maxlength="30">
+  <button onclick="login()">Enter QBank</button>
+  <div class="hint">This is only a frontend test. It is NOT real secure authentication yet.</div>
+</div>
+
+<div id="appView" class="app" style="display:none">
+  <div class="topbar">
+    <div class="brand">QBank</div>
+    <div>
+      <span class="user" id="userLabel"></span>
+      <button class="logout" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="meta">
+      <span id="questionNumber"></span>
+      <span>⏱ <b id="timer">00:00</b></span>
+    </div>
+    <div class="progress-wrap"><div id="progress" class="progress"></div></div>
+
+    <div id="questionText"></div>
+    <img id="questionImage" class="question-image" style="display:none" alt="Question image">
+
+    <div id="choices" class="choices"></div>
+
+    <div id="explanation" class="explanation">
+      <div id="result" class="result"></div>
+      <div id="explanationText"></div>
+      <div class="details">
+        Question ID: <b id="qid"></b> · Time spent: <b id="spent"></b>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Answered: <b id="answered">0</b></div>
+      <div class="stat">Correct: <b id="correctCount">0</b></div>
+      <div class="stat">Accuracy: <b id="accuracy">0%</b></div>
+    </div>
+
+    <div class="nav">
+      <button id="prev" class="navbtn" onclick="previousQuestion()">← Previous</button>
+      <button id="next" class="navbtn primary" onclick="nextQuestion()">Next →</button>
+    </div>
+  </div>
+</div>
+
+<div id="flash" class="flash"></div>
+
+<script>
+const questions = [
+  {
+    id: "TEST-001",
+    text: "A 25-year-old man presents with fever, productive cough and pleuritic chest pain. Which finding is most consistent with bacterial pneumonia?",
+    image: "",
+    choices: {
+      A: "Diffuse bilateral hyperinflation",
+      B: "Lobar consolidation",
+      C: "Pleural calcification",
+      D: "Isolated pneumothorax"
+    },
+    correct: "B",
+    explanation: "Lobar consolidation is a classic radiographic pattern of bacterial pneumonia, although the exact appearance depends on the organism and clinical setting."
+  },
+  {
+    id: "TEST-002",
+    text: "Which structure is primarily responsible for filtering blood and forming the initial urine?",
+    image: "",
+    choices: {
+      A: "Glomerulus",
+      B: "Loop of Henle",
+      C: "Collecting duct",
+      D: "Ureter"
+    },
+    correct: "A",
+    explanation: "The glomerular capillaries filter plasma to produce the initial filtrate that enters Bowman's space."
+  },
+  {
+    id: "TEST-003",
+    text: "A patient selects an answer in a QBank. Which information should be saved to allow the system to track performance?",
+    image: "",
+    choices: {
+      A: "Only the question text",
+      B: "Only the user's name",
+      C: "Question ID, selected answer, correctness and time spent",
+      D: "Only the correct answer"
+    },
+    correct: "C",
+    explanation: "For a useful progress tracker, the application should associate the user with the question, selected choice, result and time spent."
+  }
+];
+
+let current = 0;
+let timerInterval = null;
+let questionStartedAt = null;
+let user = null;
+let answeredState = {};
+
+function login(){
+  const name = document.getElementById("username").value.trim();
+  if(!name){ alert("Enter a name first."); return; }
+  user = name;
+  localStorage.setItem("qbank_user", user);
+  loadUserData();
+  document.getElementById("loginView").style.display="none";
+  document.getElementById("appView").style.display="block";
+  document.getElementById("userLabel").textContent = "👤 " + user;
+  renderQuestion();
+}
+
+function logout(){
+  user = null;
+  clearInterval(timerInterval);
+  document.getElementById("appView").style.display="none";
+  document.getElementById("loginView").style.display="block";
+}
+
+function storageKey(){
+  return "qbank_progress_" + user.toLowerCase().replace(/[^a-z0-9_-]/gi,"_");
+}
+
+function loadUserData(){
+  answeredState = JSON.parse(localStorage.getItem(storageKey()) || "{}");
+}
+
+function saveUserData(){
+  localStorage.setItem(storageKey(), JSON.stringify(answeredState));
+}
+
+function formatTime(seconds){
+  const m = Math.floor(seconds/60).toString().padStart(2,"0");
+  const s = Math.floor(seconds%60).toString().padStart(2,"0");
+  return m + ":" + s;
+}
+
+function renderQuestion(){
+  clearInterval(timerInterval);
+  const q = questions[current];
+  const saved = answeredState[q.id];
+
+  document.getElementById("questionNumber").textContent =
+    "Question " + (current+1) + " / " + questions.length + " · ID " + q.id;
+
+  document.getElementById("progress").style.width =
+    ((current+1)/questions.length*100) + "%";
+
+  document.getElementById("questionText").innerHTML =
+    "<h1>" + q.text + "</h1>";
+
+  const img = document.getElementById("questionImage");
+  if(q.image){
+    img.src=q.image;
+    img.style.display="block";
+  }else{
+    img.style.display="none";
+  }
+
+  const choices = document.getElementById("choices");
+  choices.innerHTML="";
+
+  Object.entries(q.choices).forEach(([key,text])=>{
+    const btn=document.createElement("button");
+    btn.className="choice";
+    btn.innerHTML='<span class="letter">'+key+".</span>"+text;
+    btn.onclick=()=>answerQuestion(key);
+    choices.appendChild(btn);
+  });
+
+  document.getElementById("explanation").classList.remove("show");
+
+  if(saved){
+    showAnswered(saved);
+  }else{
+    startTimer();
+  }
+
+  document.getElementById("prev").disabled = current===0;
+  document.getElementById("next").textContent =
+    current===questions.length-1 ? "Finish ✓" : "Next →";
+
+  updateStats();
+}
+
+function startTimer(){
+  questionStartedAt = Date.now();
+  document.getElementById("timer").textContent="00:00";
+  timerInterval=setInterval(()=>{
+    const sec=(Date.now()-questionStartedAt)/1000;
+    document.getElementById("timer").textContent=formatTime(sec);
+  },250);
+}
+
+function answerQuestion(selected){
+  const q=questions[current];
+  if(answeredState[q.id]) return;
+
+  const timeSpent=Math.max(0,Math.round((Date.now()-questionStartedAt)/1000));
+  clearInterval(timerInterval);
+
+  const correct=selected===q.correct;
+
+  answeredState[q.id]={
+    selected,
+    correct,
+    timeSpent
+  };
+
+  saveUserData();
+  showAnswered(answeredState[q.id]);
+  updateStats();
+
+  const flash=document.getElementById("flash");
+  flash.textContent=correct ? "✓" : "✕";
+  flash.className="flash show";
+  setTimeout(()=>flash.className="flash",700);
+}
+
+function showAnswered(state){
+  clearInterval(timerInterval);
+  const q=questions[current];
+
+  document.querySelectorAll(".choice").forEach(btn=>{
+    btn.disabled=true;
+    const key=btn.textContent.trim().charAt(0);
+
+    if(key===q.correct){
+      btn.classList.add(state.correct ? "correct" : "reveal-correct");
+    }
+    if(key===state.selected && !state.correct){
+      btn.classList.add("wrong","shake");
+    }else if(key!==q.correct){
+      btn.classList.add("wrong");
+    }
+  });
+
+  document.getElementById("result").innerHTML =
+    state.correct
+      ? '<span class="correct-text">✓ Correct!</span>'
+      : '<span class="wrong-text">✕ Incorrect</span>';
+
+  document.getElementById("explanationText").textContent=q.explanation;
+  document.getElementById("qid").textContent=q.id;
+  document.getElementById("spent").textContent=formatTime(state.timeSpent);
+  document.getElementById("explanation").classList.add("show");
+  document.getElementById("timer").textContent=formatTime(state.timeSpent);
+}
+
+function nextQuestion(){
+  if(current < questions.length-1){
+    current++;
+    renderQuestion();
+  }else{
+    alert("Test finished! Your progress is saved in this browser.");
+  }
+}
+
+function previousQuestion(){
+  if(current>0){
+    current--;
+    renderQuestion();
+  }
+}
+
+function updateStats(){
+  const values=Object.values(answeredState);
+  const correct=values.filter(x=>x.correct).length;
+  const answered=values.length;
+  document.getElementById("answered").textContent=answered;
+  document.getElementById("correctCount").textContent=correct;
+  document.getElementById("accuracy").textContent=
+    answered ? Math.round(correct/answered*100)+"%" : "0%";
+}
+
+window.addEventListener("load",()=>{
+  const savedUser=localStorage.getItem("qbank_user");
+  if(savedUser){
+    user=savedUser;
+    document.getElementById("username").value=user;
+  }
+});
+</script>
+</body>
+</html>
